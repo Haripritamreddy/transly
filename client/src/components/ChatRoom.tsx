@@ -1,8 +1,10 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState, useRef } from 'react';
 import { messagesApi } from '../api';
 import { getSocket } from '../api/socket';
 import { useChatStore } from '../store/chatStore';
 import { useAuthStore } from '../store/authStore';
+import SettingsModal from './SettingsModal';
 import type { Message } from '../types/shared/types';
 
 export default function ChatRoom() {
@@ -10,8 +12,9 @@ export default function ChatRoom() {
   const user = useAuthStore((state) => state.user);
   const [messageText, setMessageText] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const typingTimeoutRef = useRef<NodeJS.Timeout>();
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout>>(null);
 
   useEffect(() => {
     if (!activeChat) return;
@@ -83,21 +86,33 @@ export default function ChatRoom() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  const handleSend = (e: React.FormEvent) => {
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!messageText.trim() || !activeChat) return;
+    if (!messageText.trim() || !activeChat || !user) return;
 
     const socket = getSocket();
+    let textToSend = messageText;
+
+    // If user's preferred language is not English, translate the message first
+    if (user.preferredLanguage !== 'en') {
+      try {
+        const { data } = await messagesApi.translate(messageText, user.preferredLanguage);
+        textToSend = data.translatedText;
+      } catch (error) {
+        console.error('[ChatRoom] Translation failed, sending original text:', error);
+        // If translation fails, send original text
+      }
+    }
+
     socket.emit('send_message', {
       roomId: activeChat.id,
-      text: messageText,
-      language: user?.preferredLanguage || 'en',
+      text: textToSend,
       roomType: activeChat.type,
     });
 
     // Update sidebar immediately with the sent message
     updateChatLastMessage(activeChat.id, {
-      text: messageText,
+      text: textToSend,
       timestamp: new Date().toISOString(),
       fromMe: true,
       senderName: user?.username || 'You'
@@ -143,13 +158,18 @@ export default function ChatRoom() {
   return (
     <div style={styles.container}>
       <div style={styles.header}>
-        <h2 style={styles.chatName}>{activeChat.name}</h2>
-        {activeChat.type === 'group' && (
-          <span style={styles.memberCount}>{activeChat.memberCount} members</span>
-        )}
-        {activeChat.type === 'dm' && activeChat.otherUser.online && (
-          <span style={styles.onlineStatus}>● Online</span>
-        )}
+        <div>
+          <h2 style={styles.chatName}>{activeChat.name}</h2>
+          {activeChat.type === 'group' && (
+            <span style={styles.memberCount}>{activeChat.memberCount} members</span>
+          )}
+          {activeChat.type === 'dm' && activeChat.otherUser.online && (
+            <span style={styles.onlineStatus}>● Online</span>
+          )}
+        </div>
+        <button onClick={() => setShowSettings(true)} style={styles.settingsBtn} title="Settings">
+          ⚙️
+        </button>
       </div>
 
       <div style={styles.messagesContainer}>
@@ -214,6 +234,8 @@ export default function ChatRoom() {
           Send
         </button>
       </form>
+
+      {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
     </div>
   );
 }
@@ -224,6 +246,7 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     flexDirection: 'column',
     height: '100vh',
+    background: '#ffffff',
   },
   empty: {
     flex: 1,
@@ -231,121 +254,149 @@ const styles: Record<string, React.CSSProperties> = {
     flexDirection: 'column',
     justifyContent: 'center',
     alignItems: 'center',
-    background: '#f8f9fa',
+    background: '#f9fafb',
   },
   emptyTitle: {
     margin: 0,
-    fontSize: '2rem',
-    color: '#333',
+    fontSize: '1.875rem',
+    color: '#111827',
+    fontWeight: '700',
   },
   emptyText: {
-    color: '#666',
+    color: '#6b7280',
     marginTop: '0.5rem',
+    fontSize: '0.9375rem',
   },
   header: {
-    padding: '1rem',
-    borderBottom: '1px solid #e0e0e0',
-    background: 'white',
+    padding: '1.25rem 1.5rem',
+    borderBottom: '1px solid #e5e7eb',
+    background: '#ffffff',
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   chatName: {
     margin: 0,
+    fontSize: '1.125rem',
+    fontWeight: '600',
+    color: '#111827',
+  },
+  settingsBtn: {
+    background: '#f9fafb',
+    border: '1px solid #e5e7eb',
+    borderRadius: '8px',
+    padding: '0.5rem 0.75rem',
+    cursor: 'pointer',
     fontSize: '1.25rem',
-    fontWeight: '500',
+    transition: 'all 0.2s',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   memberCount: {
-    fontSize: '0.875rem',
-    color: '#666',
+    fontSize: '0.8125rem',
+    color: '#6b7280',
+    fontWeight: '500',
   },
   onlineStatus: {
-    fontSize: '0.875rem',
-    color: '#4caf50',
+    fontSize: '0.8125rem',
+    color: '#10b981',
+    fontWeight: '600',
   },
   messagesContainer: {
     flex: 1,
     overflowY: 'auto',
-    padding: '1rem',
-    background: '#f8f9fa',
+    padding: '1.5rem',
+    background: '#f9fafb',
   },
   loading: {
     textAlign: 'center',
     padding: '2rem',
-    color: '#666',
+    color: '#6b7280',
+    fontSize: '0.875rem',
   },
   noMessages: {
     textAlign: 'center',
     padding: '2rem',
-    color: '#666',
+    color: '#6b7280',
+    fontSize: '0.875rem',
   },
   messageWrapper: {
     display: 'flex',
-    marginBottom: '1rem',
+    marginBottom: '0.75rem',
   },
   message: {
-    maxWidth: '70%',
-    padding: '0.75rem',
+    maxWidth: '65%',
+    padding: '0.75rem 1rem',
     borderRadius: '12px',
     wordWrap: 'break-word',
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)',
   },
   messageMe: {
-    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+    background: '#3b82f6',
     color: 'white',
   },
   messageOther: {
-    background: 'white',
-    color: '#333',
+    background: '#ffffff',
+    color: '#111827',
+    border: '1px solid #e5e7eb',
   },
   senderName: {
     fontSize: '0.75rem',
-    fontWeight: '500',
-    marginBottom: '0.25rem',
-    opacity: 0.8,
+    fontWeight: '600',
+    marginBottom: '0.375rem',
+    opacity: 0.9,
   },
   messageText: {
     marginBottom: '0.25rem',
+    fontSize: '0.9375rem',
+    lineHeight: '1.5',
   },
   translatedBadge: {
-    fontSize: '0.7rem',
-    opacity: 0.7,
+    fontSize: '0.6875rem',
+    opacity: 0.75,
     fontStyle: 'italic',
     marginTop: '0.25rem',
   },
   messageTime: {
-    fontSize: '0.7rem',
-    opacity: 0.7,
+    fontSize: '0.6875rem',
+    opacity: 0.75,
     marginTop: '0.25rem',
   },
   typingIndicator: {
-    fontSize: '0.875rem',
-    color: '#666',
+    fontSize: '0.8125rem',
+    color: '#6b7280',
     fontStyle: 'italic',
-    padding: '0.5rem',
+    padding: '0.5rem 0.75rem',
   },
   inputContainer: {
-    padding: '1rem',
-    borderTop: '1px solid #e0e0e0',
-    background: 'white',
+    padding: '1rem 1.5rem',
+    borderTop: '1px solid #e5e7eb',
+    background: '#ffffff',
     display: 'flex',
-    gap: '0.5rem',
+    gap: '0.75rem',
+    alignItems: 'center',
   },
   input: {
     flex: 1,
-    padding: '0.75rem',
-    border: '1px solid #ddd',
-    borderRadius: '24px',
-    fontSize: '1rem',
+    padding: '0.75rem 1rem',
+    border: '1.5px solid #e5e7eb',
+    borderRadius: '12px',
+    fontSize: '0.9375rem',
     outline: 'none',
+    transition: 'all 0.2s',
+    backgroundColor: '#f9fafb',
   },
   sendBtn: {
     padding: '0.75rem 1.5rem',
-    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+    background: '#3b82f6',
     color: 'white',
     border: 'none',
-    borderRadius: '24px',
-    fontSize: '1rem',
-    fontWeight: '500',
+    borderRadius: '12px',
+    fontSize: '0.9375rem',
+    fontWeight: '600',
     cursor: 'pointer',
+    transition: 'all 0.2s',
+    letterSpacing: '0.01em',
   },
 };

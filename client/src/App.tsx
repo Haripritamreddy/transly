@@ -11,7 +11,6 @@ function App() {
   useEffect(() => {
     initAuth();
   }, []);
-
   return (
     <BrowserRouter>
       <Routes>

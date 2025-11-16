@@ -10,10 +10,26 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  color: #111827;
 }
 
 #root {
   min-height: 100vh;
+  background: #ffffff;
+}
+
+/* Button States */
+button {
+  transition: all 0.2s ease;
+}
+
+button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+button:active:not(:disabled) {
+  transform: translateY(0);
 }
 
 button:disabled {
@@ -21,20 +37,55 @@ button:disabled {
   cursor: not-allowed;
 }
 
-input:hover,
-select:hover {
-  border-color: #999 !important;
+/* Input States */
+input:hover:not(:disabled),
+select:hover:not(:disabled) {
+  border-color: #9ca3af !important;
 }
 
 input:focus,
 select:focus {
-  border-color: #667eea !important;
+  border-color: #3b82f6 !important;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
 }
 
+/* Chat Item Hover */
 .chatItem:hover {
-  background: #f0f0f0 !important;
+  background: #f3f4f6 !important;
 }
 
 .userItem:hover {
-  background: #f8f9fa !important;
+  background: #f9fafb !important;
+}
+
+/* Scrollbar Styling */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f9fafb;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
+}
+
+/* Primary Button Hover - Blue Theme */
+button[style*="background: #3b82f6"]:hover:not(:disabled),
+button[style*="background:#3b82f6"]:hover:not(:disabled) {
+  background: #2563eb !important;
+}
+
+/* Logout Button Hover */
+button[style*="background: #f9fafb"]:hover:not(:disabled),
+button[style*="background:#f9fafb"]:hover:not(:disabled) {
+  background: #f3f4f6 !important;
+  border-color: #d1d5db !important;
 }

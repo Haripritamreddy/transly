@@ -19,8 +19,8 @@ export const usersApi = {
   getMe: () =>
     apiClient.get<User>('/users/me'),
 
-  updateLanguage: (language: string) =>
-    apiClient.put<User>('/users/me/language', { language }),
+  updateLanguage: (preferredLanguage: string) =>
+    apiClient.put<{ success: boolean; preferredLanguage: string }>('/users/me/language', { preferredLanguage }),
 };
 
 export const chatsApi = {
@@ -34,6 +34,12 @@ export const chatsApi = {
 export const messagesApi = {
   getHistory: (roomId: string, limit = 50, offset = 0) =>
     apiClient.get<MessageHistory>(`/messages/${roomId}?limit=${limit}&offset=${offset}`),
+
+  translate: (text: string, targetLanguage: string) =>
+    apiClient.post<{ translatedText: string; sourceText: string; targetLanguage: string }>('/messages/translate', {
+      text,
+      targetLanguage,
+    }),
 };
 
 export const groupsApi = {

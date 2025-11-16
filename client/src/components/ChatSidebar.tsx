@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { chatsApi } from '../api';
 import { getSocket } from '../api/socket';
 import { useChatStore } from '../store/chatStore';
 import { useAuthStore } from '../store/authStore';
-import type { Chat } from '../types/shared/types';
 
 interface ChatSidebarProps {
   onNewChat: () => void;
@@ -15,18 +14,14 @@ export default function ChatSidebar({ onNewChat }: ChatSidebarProps) {
   const logout = useAuthStore((state) => state.logout);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    loadChats();
-  }, []);
-
-  const loadChats = async () => {
+  const loadChats = useCallback(async () => {
     try {
       const { data } = await chatsApi.getAll();
       setChats(data);
 
       // Join all rooms to receive notifications
       const socket = getSocket();
-      data.forEach(chat => {
+      data.forEach((chat) => {
         socket.emit('join_room', { roomId: chat.id, roomType: chat.type });
       });
     } catch (error) {
@@ -34,7 +29,11 @@ export default function ChatSidebar({ onNewChat }: ChatSidebarProps) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [setChats]);
+
+  useEffect(() => {
+    loadChats();
+  }, [loadChats]);
 
   const formatTime = (timestamp: string) => {
     const date = new Date(timestamp);
@@ -84,7 +83,12 @@ export default function ChatSidebar({ onNewChat }: ChatSidebarProps) {
             >
               <div style={styles.chatInfo}>
                 <div style={styles.chatHeader}>
-                  <h3 style={styles.chatName}>{chat.name}</h3>
+                  <div style={styles.chatNameContainer}>
+                    <h3 style={styles.chatName}>{chat.name}</h3>
+                    {chat.type === 'dm' && chat.otherUser.online && (
+                      <span style={styles.onlineDot}></span>
+                    )}
+                  </div>
                   {chat.lastMessage && (
                     <span style={styles.chatTime}>
                       {formatTime(chat.lastMessage.timestamp)}
@@ -101,9 +105,6 @@ export default function ChatSidebar({ onNewChat }: ChatSidebarProps) {
                     {chat.lastMessage.text}
                   </p>
                 )}
-                {chat.type === 'dm' && chat.otherUser.online && (
-                  <span style={styles.onlineDot}></span>
-                )}
               </div>
             </div>
           ))
@@ -115,79 +116,90 @@ export default function ChatSidebar({ onNewChat }: ChatSidebarProps) {
 
 const styles: Record<string, React.CSSProperties> = {
   container: {
-    width: '300px',
+    width: '320px',
     height: '100vh',
-    background: '#f8f9fa',
-    borderRight: '1px solid #e0e0e0',
+    background: '#ffffff',
+    borderRight: '1px solid #e5e7eb',
     display: 'flex',
     flexDirection: 'column',
   },
   header: {
-    padding: '1rem',
-    borderBottom: '1px solid #e0e0e0',
+    padding: '1.25rem 1rem',
+    borderBottom: '1px solid #e5e7eb',
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
+    background: '#ffffff',
   },
   title: {
     margin: 0,
     fontSize: '1.5rem',
-    fontWeight: 'bold',
-    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-    WebkitBackgroundClip: 'text',
-    WebkitTextFillColor: 'transparent',
+    fontWeight: '700',
+    color: '#111827',
+    letterSpacing: '-0.025em',
   },
   username: {
     margin: '0.25rem 0 0 0',
-    fontSize: '0.875rem',
-    color: '#666',
+    fontSize: '0.8125rem',
+    color: '#6b7280',
+    fontWeight: '500',
   },
   logoutBtn: {
-    padding: '0.5rem 1rem',
-    background: 'white',
-    border: '1px solid #ddd',
-    borderRadius: '6px',
+    padding: '0.5rem 0.875rem',
+    background: '#f9fafb',
+    border: '1px solid #e5e7eb',
+    borderRadius: '8px',
     cursor: 'pointer',
-    fontSize: '0.875rem',
+    fontSize: '0.8125rem',
+    fontWeight: '600',
+    color: '#374151',
+    transition: 'all 0.2s',
   },
   newChatBtn: {
     margin: '1rem',
     padding: '0.75rem',
-    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+    background: '#3b82f6',
     color: 'white',
     border: 'none',
-    borderRadius: '6px',
+    borderRadius: '8px',
     cursor: 'pointer',
-    fontSize: '1rem',
-    fontWeight: '500',
+    fontSize: '0.9375rem',
+    fontWeight: '600',
+    transition: 'all 0.2s',
+    letterSpacing: '0.01em',
   },
   chatList: {
     flex: 1,
     overflowY: 'auto',
+    background: '#f9fafb',
   },
   loading: {
     padding: '2rem',
     textAlign: 'center',
-    color: '#666',
+    color: '#6b7280',
+    fontSize: '0.875rem',
   },
   empty: {
-    padding: '2rem',
+    padding: '3rem 2rem',
     textAlign: 'center',
-    color: '#666',
+    color: '#6b7280',
   },
   emptySubtext: {
     fontSize: '0.875rem',
     marginTop: '0.5rem',
+    color: '#9ca3af',
   },
   chatItem: {
-    padding: '1rem',
-    borderBottom: '1px solid #e0e0e0',
+    padding: '0.875rem 1rem',
+    borderBottom: '1px solid #f3f4f6',
     cursor: 'pointer',
-    transition: 'background 0.2s',
+    transition: 'all 0.15s',
     position: 'relative',
+    background: '#ffffff',
   },
   chatItemActive: {
-    background: '#e8eaf6',
+    background: '#eff6ff',
+    borderLeft: '3px solid #3b82f6',
   },
   chatInfo: {
     flex: 1,
@@ -196,32 +208,45 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: '0.25rem',
+    marginBottom: '0.375rem',
+  },
+  chatNameContainer: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.5rem',
+    flex: 1,
+    minWidth: 0,
   },
   chatName: {
     margin: 0,
-    fontSize: '1rem',
-    fontWeight: '500',
-  },
-  chatTime: {
-    fontSize: '0.75rem',
-    color: '#999',
-  },
-  chatLastMessage: {
-    margin: 0,
-    fontSize: '0.875rem',
-    color: '#666',
+    fontSize: '0.9375rem',
+    fontWeight: '600',
+    color: '#111827',
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
   },
+  chatTime: {
+    fontSize: '0.75rem',
+    color: '#9ca3af',
+    fontWeight: '500',
+    flexShrink: 0,
+  },
+  chatLastMessage: {
+    margin: 0,
+    fontSize: '0.8125rem',
+    color: '#6b7280',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    lineHeight: '1.4',
+  },
   onlineDot: {
-    position: 'absolute',
-    top: '1rem',
-    right: '1rem',
-    width: '10px',
-    height: '10px',
-    background: '#4caf50',
+    width: '8px',
+    height: '8px',
+    background: '#10b981',
     borderRadius: '50%',
+    flexShrink: 0,
+    boxShadow: '0 0 0 2px #ffffff, 0 0 4px rgba(16, 185, 129, 0.4)',
   },
 };

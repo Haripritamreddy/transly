@@ -1,4 +1,5 @@
 import { Router, Response } from 'express';
+import { z } from 'zod';
 import { supabase } from '../config/supabase.js';
 import { authenticateToken } from '../middleware/auth.js';
 import { AuthRequest } from '../types/index.js';
@@ -8,6 +9,54 @@ const router = Router();
 
 // All routes require authentication
 router.use(authenticateToken);
+
+// Validation schema for translate endpoint
+const translateSchema = z.object({
+  text: z.string().min(1).max(5000),
+  targetLanguage: z.string().min(2).max(10),
+});
+
+/**
+ * POST /messages/translate
+ * Translate text to target language (for user input translation)
+ */
+router.post('/translate', async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const { text, targetLanguage } = translateSchema.parse(req.body);
+
+    // Assume source is English (or auto-detect in future)
+    // Use a temporary message ID for translation
+    const tempMessageId = `temp-${Date.now()}`;
+
+    const translatedText = await translateText(
+      tempMessageId,
+      text,
+      'en', // Assume English source for now
+      targetLanguage
+    );
+
+    res.json({
+      translatedText,
+      sourceText: text,
+      targetLanguage
+    });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      res.status(400).json({
+        error: 'Invalid input',
+        code: 'INVALID_INPUT',
+        details: error.issues,
+      });
+      return;
+    }
+
+    console.error('[Messages] Translate error:', error);
+    res.status(500).json({
+      error: 'Translation failed',
+      code: 'TRANSLATION_FAILED',
+    });
+  }
+});
 
 /**
  * GET /messages/:roomId?limit=50&offset=0

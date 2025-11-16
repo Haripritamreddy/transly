@@ -159,7 +159,16 @@ export function setupSocketIO(httpServer: HTTPServer): Server {
         const socketsInRoom = await io.in(roomId).fetchSockets();
 
         for (const recipientSocket of socketsInRoom) {
-          const recipientLang = (recipientSocket as any).data.preferredLanguage || 'en';
+          const recipientUserId = (recipientSocket as any).data.userId;
+
+          // Fetch current language from database (not cached socket.data)
+          const { data: recipientUser } = await supabase
+            .from('users')
+            .select('preferred_language')
+            .eq('id', recipientUserId)
+            .single();
+
+          const recipientLang = recipientUser?.preferred_language || 'en';
           const translatedText = translations[recipientLang] || text;
 
           recipientSocket.emit('new_message', {
