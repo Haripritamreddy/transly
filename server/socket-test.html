@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Transly Socket.IO Test</title>
+  <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      padding: 20px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      overflow: hidden;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 30px;
+      text-align: center;
+    }
+
+    .header h1 {
+      font-size: 28px;
+      margin-bottom: 10px;
+    }
+
+    .header p {
+      opacity: 0.9;
+      font-size: 14px;
+    }
+
+    .content {
+      padding: 30px;
+    }
+
+    .user-select {
+      margin-bottom: 20px;
+    }
+
+    .user-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .user-btn {
+      padding: 15px;
+      border: 2px solid #667eea;
+      background: white;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-size: 16px;
+    }
+
+    .user-btn:hover {
+      background: #667eea;
+      color: white;
+      transform: translateY(-2px);
+    }
+
+    .user-btn.active {
+      background: #667eea;
+      color: white;
+    }
+
+    .status {
+      padding: 15px;
+      border-radius: 10px;
+      margin: 20px 0;
+      text-align: center;
+      font-weight: 600;
+    }
+
+    .status.disconnected {
+      background: #fee;
+      color: #c33;
+    }
+
+    .status.connected {
+      background: #efe;
+      color: #3c3;
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      margin: 20px 0;
+    }
+
+    button {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .btn-primary {
+      background: #667eea;
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: #5568d3;
+      transform: translateY(-2px);
+    }
+
+    .btn-secondary {
+      background: #48bb78;
+      color: white;
+    }
+
+    .btn-secondary:hover {
+      background: #38a169;
+    }
+
+    .message-input-container {
+      display: flex;
+      gap: 10px;
+      margin: 20px 0;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      padding: 12px;
+      border: 2px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+
+    input[type="text"]:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    .messages {
+      height: 400px;
+      overflow-y: auto;
+      border: 2px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 15px;
+      background: #f7fafc;
+    }
+
+    .message {
+      margin: 10px 0;
+      padding: 12px;
+      border-radius: 8px;
+      animation: slideIn 0.3s ease;
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .message.system {
+      background: #e2e8f0;
+      color: #4a5568;
+      font-style: italic;
+      text-align: center;
+    }
+
+    .message.user {
+      background: #edf2f7;
+      border-left: 4px solid #667eea;
+    }
+
+    .message.translated {
+      background: #e6fffa;
+      border-left: 4px solid #38b2ac;
+    }
+
+    .message strong {
+      color: #667eea;
+      display: block;
+      margin-bottom: 5px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      background: #38b2ac;
+      color: white;
+      border-radius: 4px;
+      font-size: 11px;
+      margin-left: 8px;
+    }
+
+    .info-box {
+      background: #ebf8ff;
+      border: 2px solid #90cdf4;
+      border-radius: 8px;
+      padding: 15px;
+      margin: 20px 0;
+    }
+
+    .info-box h3 {
+      color: #2c5282;
+      margin-bottom: 10px;
+    }
+
+    .info-box ul {
+      padding-left: 20px;
+      color: #2d3748;
+    }
+
+    .info-box li {
+      margin: 5px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🌍 Transly Socket.IO Test</h1>
+      <p>Real-time Translation Testing Tool</p>
+    </div>
+
+    <div class="content">
+      <div class="user-select">
+        <h3>Select User:</h3>
+        <div class="user-buttons">
+          <button class="user-btn" onclick="selectUser('alice', 'en')">
+            🇺🇸 Alice<br><small>English</small>
+          </button>
+          <button class="user-btn" onclick="selectUser('bob', 'es')">
+            🇪🇸 Bob<br><small>Spanish</small>
+          </button>
+          <button class="user-btn" onclick="selectUser('charlie', 'fr')">
+            🇫🇷 Charlie<br><small>French</small>
+          </button>
+        </div>
+      </div>
+
+      <div id="status" class="status disconnected">
+        ⚠️ Disconnected - Select a user and click Connect
+      </div>
+
+      <div class="controls">
+        <button class="btn-primary" onclick="connect()">🔌 Connect</button>
+        <button class="btn-secondary" onclick="joinGroup()">🚪 Join Group</button>
+      </div>
+
+      <div class="info-box">
+        <h3>📋 Instructions:</h3>
+        <ul>
+          <li>1. Select a user (Alice, Bob, or Charlie)</li>
+          <li>2. Click "Connect" to connect to server</li>
+          <li>3. Click "Join Group" to join the chat room</li>
+          <li>4. Type messages and see them in real-time!</li>
+          <li><strong>💡 Tip:</strong> Open this page in 3 tabs to simulate all users</li>
+        </ul>
+      </div>
+
+      <div class="message-input-container">
+        <input id="messageInput" type="text" placeholder="Type a message..." onkeypress="handleKeyPress(event)">
+        <button class="btn-primary" onclick="sendMessage()">📤 Send</button>
+      </div>
+
+      <h3>Messages:</h3>
+      <div id="messages" class="messages"></div>
+    </div>
+  </div>
+
+  <script>
+    let socket;
+    let currentUser = null;
+    let currentLang = null;
+    const groupId = 'b520de2e-2a92-4c94-b6de-8408318a1351';
+
+    const userCredentials = {
+      alice: { email: 'alice@transly.com', password: 'password123', flag: '🇺🇸', lang: 'English' },
+      bob: { email: 'bob@transly.com', password: 'password123', flag: '🇪🇸', lang: 'Spanish' },
+      charlie: { email: 'charlie@transly.com', password: 'password123', flag: '🇫🇷', lang: 'French' }
+    };
+
+    function selectUser(username, lang) {
+      // Remove active class from all buttons
+      document.querySelectorAll('.user-btn').forEach(btn => btn.classList.remove('active'));
+
+      // Add active class to selected button
+      event.target.closest('.user-btn').classList.add('active');
+
+      currentUser = username;
+      currentLang = lang;
+      updateStatus('Selected ' + username + ' (' + userCredentials[username].lang + ')');
+    }
+
+    async function connect() {
+      if (!currentUser) {
+        alert('Please select a user first!');
+        return;
+      }
+
+      updateStatus('Logging in...');
+
+      try {
+        // Login to get token
+        const response = await fetch('http://localhost:3000/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: userCredentials[currentUser].email,
+            password: userCredentials[currentUser].password
+          })
+        });
+
+        const data = await response.json();
+
+        if (!data.token) {
+          throw new Error('Login failed');
+        }
+
+        updateStatus('Connecting to Socket.IO...');
+
+        // Connect to Socket.IO
+        socket = io('http://localhost:3000', {
+          auth: { token: data.token }
+        });
+
+        socket.on('connect', () => {
+          updateStatus('✅ Connected as ' + currentUser, true);
+          addMessage('System', 'Connected to server');
+        });
+
+        socket.on('authenticated', (authData) => {
+          addMessage('System', `Authenticated as ${authData.username}`);
+        });
+
+        socket.on('new_message', (msg) => {
+          const prefix = userCredentials[currentUser].flag;
+          const translated = msg.isTranslated ? ' 🌐' : '';
+          addMessage(prefix + ' ' + msg.senderName, msg.text + translated, msg.isTranslated);
+        });
+
+        socket.on('user_joined', (data) => {
+          addMessage('System', `${data.username} joined the room`);
+        });
+
+        socket.on('user_left', (data) => {
+          addMessage('System', `User left the room`);
+        });
+
+        socket.on('user_typing', (data) => {
+          addMessage('System', `${data.username} is typing...`);
+        });
+
+        socket.on('user_stopped_typing', (data) => {
+          // Optional: remove typing indicator
+        });
+
+        socket.on('error', (err) => {
+          addMessage('Error', err.message);
+        });
+
+        socket.on('disconnect', () => {
+          updateStatus('❌ Disconnected', false);
+        });
+
+      } catch (error) {
+        updateStatus('❌ Connection failed: ' + error.message, false);
+        alert('Failed to connect: ' + error.message);
+      }
+    }
+
+    function joinGroup() {
+      if (!socket || !socket.connected) {
+        alert('Please connect first!');
+        return;
+      }
+
+      socket.emit('join_room', {
+        roomId: groupId,
+        roomType: 'group'
+      });
+      addMessage('System', 'Joining Transly Team group...');
+    }
+
+    function sendMessage() {
+      if (!socket || !socket.connected) {
+        alert('Please connect first!');
+        return;
+      }
+
+      const input = document.getElementById('messageInput');
+      const text = input.value.trim();
+
+      if (!text) return;
+
+      socket.emit('send_message', {
+        roomId: groupId,
+        text: text,
+        roomType: 'group'
+      });
+
+      input.value = '';
+    }
+
+    function handleKeyPress(event) {
+      if (event.key === 'Enter') {
+        sendMessage();
+      }
+    }
+
+    function addMessage(sender, text, isTranslated = false) {
+      const div = document.createElement('div');
+      const className = sender === 'System' || sender === 'Error' ? 'system' : (isTranslated ? 'translated' : 'user');
+      div.className = 'message ' + className;
+
+      const badge = isTranslated ? '<span class="badge">TRANSLATED</span>' : '';
+      div.innerHTML = `<strong>${sender}${badge}</strong>${text}`;
+
+      const messagesDiv = document.getElementById('messages');
+      messagesDiv.appendChild(div);
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    function updateStatus(message, isConnected = null) {
+      const statusDiv = document.getElementById('status');
+      statusDiv.textContent = message;
+
+      if (isConnected !== null) {
+        statusDiv.className = 'status ' + (isConnected ? 'connected' : 'disconnected');
+      }
+    }
+  </script>
+</body>
+</html>
